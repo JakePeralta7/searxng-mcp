@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>How long are audit logs retained?</question>
+    <answer>18 months</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which document describes the two Pensieve modes, audit and remediation?</question>
+    <answer>Pensieve Two Modes</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What port does the fixture API listen on?</question>
+    <answer>9000</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What shortcut does the fixture engine use?</question>
+    <answer>fx</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the instance name of the evaluation SearXNG?</question>
+    <answer>searxng-mcp eval</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which category contains the fixture engine?</question>
+    <answer>general</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How often should service tokens be rotated?</question>
+    <answer>90 days</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>When do backups run?</question>
+    <answer>02:00 UTC</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Are raw search queries logged?</question>
+    <answer>No</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What transport does the SearXNG MCP server use?</question>
+    <answer>stdio</answer>
+  </qa_pair>
+</evaluation>

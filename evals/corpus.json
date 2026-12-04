@@ -1,0 +1,98 @@
+[
+  {
+    "title": "Audit Log Retention Policy",
+    "url": "https://fixture.local/docs/audit-log-retention",
+    "content": "Audit logs are retained for 18 months and then deleted. The security team reviews retention quarterly.",
+    "category": "general",
+    "tags": ["security", "audit"],
+    "publishedDate": "2026-01-15"
+  },
+  {
+    "title": "Pensieve Two Modes",
+    "url": "https://fixture.local/docs/pensieve-two-modes",
+    "content": "Pensieve supports two modes: audit mode for read-only review and remediation mode for applying fixes. The modes are selected per session.",
+    "category": "general",
+    "tags": ["design", "pensieve"],
+    "publishedDate": "2026-02-03"
+  },
+  {
+    "title": "Search Fixture API",
+    "url": "https://fixture.local/docs/search-fixture-api",
+    "content": "The fixture API listens on port 9000 and serves the deterministic evaluation corpus. It exposes /search and /healthz.",
+    "category": "general",
+    "tags": ["fixture", "api"],
+    "publishedDate": "2026-02-10"
+  },
+  {
+    "title": "Token Rotation",
+    "url": "https://fixture.local/docs/token-rotation",
+    "content": "Service tokens must be rotated every 90 days. Store tokens in the secret manager and never in source control.",
+    "category": "general",
+    "tags": ["security", "tokens"],
+    "publishedDate": "2026-03-01"
+  },
+  {
+    "title": "Backup Runbook",
+    "url": "https://fixture.local/docs/backup-runbook",
+    "content": "Backups run nightly at 02:00 UTC. Restore drills happen on the first Monday of each month.",
+    "category": "general",
+    "tags": ["operations", "backup"],
+    "publishedDate": "2026-03-12"
+  },
+  {
+    "title": "Privacy Runbook",
+    "url": "https://fixture.local/docs/privacy-runbook",
+    "content": "Raw search queries are not logged. Only correlation IDs and tool names are written to stderr.",
+    "category": "general",
+    "tags": ["privacy", "logging"],
+    "publishedDate": "2026-03-20"
+  },
+  {
+    "title": "Enabling the SearXNG JSON API",
+    "url": "https://fixture.local/docs/searxng-json",
+    "content": "Add json to search.formats in settings.yml to enable the JSON API. Without it SearXNG returns 403.",
+    "category": "general",
+    "tags": ["searxng", "api"],
+    "publishedDate": "2026-04-02"
+  },
+  {
+    "title": "Release Process",
+    "url": "https://fixture.local/docs/release-process",
+    "content": "Releases are published to GHCR with a version tag and latest. Bump the version in pyproject.toml before merging to main.",
+    "category": "general",
+    "tags": ["release", "ci"],
+    "publishedDate": "2026-04-18"
+  },
+  {
+    "title": "Engine Discovery",
+    "url": "https://fixture.local/docs/engine-discovery",
+    "content": "Use the instance config endpoint to list engines, categories, shortcuts, and whether paging is supported.",
+    "category": "general",
+    "tags": ["searxng", "engines"],
+    "publishedDate": "2026-05-05"
+  },
+  {
+    "title": "Incident Severity Levels",
+    "url": "https://fixture.local/docs/incident-severity",
+    "content": "SEV1 means total outage, SEV2 means degraded service, and SEV3 means a minor issue. Page on-call for SEV1 and SEV2.",
+    "category": "general",
+    "tags": ["operations", "incident"],
+    "publishedDate": "2026-05-21"
+  },
+  {
+    "title": "Search Log Retention",
+    "url": "https://fixture.local/docs/search-log-retention",
+    "content": "Search logs contain no raw queries and are retained for 30 days for debugging.",
+    "category": "general",
+    "tags": ["privacy", "logging"],
+    "publishedDate": "2026-06-09"
+  },
+  {
+    "title": "MCP Transport",
+    "url": "https://fixture.local/docs/mcp-transport",
+    "content": "The SearXNG MCP server uses stdio transport. Logs go to stderr so stdout stays clean for MCP.",
+    "category": "general",
+    "tags": ["mcp", "design"],
+    "publishedDate": "2026-06-27"
+  }
+]

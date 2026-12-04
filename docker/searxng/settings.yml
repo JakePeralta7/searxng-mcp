@@ -1,0 +1,31 @@
+use_default_settings: true
+
+general:
+  instance_name: "searxng-mcp eval"
+
+server:
+  secret_key: "searxng-mcp-dev-secret"
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+
+engines:
+  - name: fixture
+    engine: json_engine
+    shortcut: fx
+    categories: general
+    paging: false
+    time_range_support: false
+    # SearXNG blocks plain-HTTP upstream engines by default; this local fixture
+    # runs on the compose network without TLS.
+    enable_http: true
+    search_url: http://fixture-api:9000/search?q={query}
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: content

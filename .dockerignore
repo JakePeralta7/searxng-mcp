@@ -1,0 +1,16 @@
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+tests/
+evals/
+*.egg-info
+dist/
+build/
+.git
+.github/
+Dockerfile
+AGENTS.md
+LICENSE
+pyrightconfig.json
