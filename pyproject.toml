@@ -19,7 +19,7 @@ dev = [
     "pytest>=8",
     "respx>=0.23.1",
     "pyright>=1.1",
-    "ruff>=0.5",
+    "ruff>=0.17.6",
 ]
 
 [build-system]
