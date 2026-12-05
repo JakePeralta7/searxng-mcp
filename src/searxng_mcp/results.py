@@ -65,7 +65,7 @@ class HealthResult(TypedDict):
     """Envelope for the health check."""
 
     status: str
-    status_code: int
+    status_code: int | None
     query_id: str
 
 

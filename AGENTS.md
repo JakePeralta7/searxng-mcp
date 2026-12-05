@@ -58,7 +58,9 @@ Guidance for AI agents working on the searxng-mcp codebase.
 - `GET /autocompleter?q=...` returns a JSON array of suggestions.
 - `GET /config` is the source for categories, engines, version and defaults.
   `engines` may be a list or a mapping; `_engine_rows` normalizes both.
-- `GET /healthz` returns plain text, not JSON.
+- `GET /healthz` returns plain text, not JSON. The `health` tool uses
+  `client.probe` so 5xx responses report `degraded` and transport failures
+  report `down` instead of raising a tool error.
 - `unresponsive_engines` in a search response means one or more upstream
   engines failed; surface it rather than treating the response as an error.
 - Never add automatic retries: SearXNG instances are often shared and
@@ -99,8 +101,8 @@ Guidance for AI agents working on the searxng-mcp codebase.
 - Required: `SEARXNG_URL` (absolute http/https, trailing slash stripped,
   subpath preserved).
 - Optional: `SEARXNG_API_TOKEN`, `SEARXNG_USER_AGENT`, `SEARXNG_TIMEOUT`,
-  `SEARXNG_TLS_INSECURE`, `SEARXNG_LANGUAGE`, `SEARXNG_SAFESEARCH`,
-  `SEARXNG_MAX_RESULTS`.
+  `SEARXNG_TLS_INSECURE`, `SEARXNG_LOG_LEVEL`, `SEARXNG_LANGUAGE`,
+  `SEARXNG_SAFESEARCH`, `SEARXNG_MAX_RESULTS`.
 - `SEARXNG_TLS_INSECURE` must be applied to the transport itself: httpx ignores
   `Client(verify=...)` when a custom transport is supplied.
 - Booleans accept `true/false/1/0/yes/no/on/off` (case-insensitive); invalid
@@ -127,6 +129,10 @@ Guidance for AI agents working on the searxng-mcp codebase.
   `SEARXNG_INTEGRATION=1`. They target the deterministic `fixture` engine from
   `compose.yaml` by default, or any instance engine via `SEARXNG_TEST_ENGINE`
   and `SEARXNG_TEST_QUERY`; they are read-only by design.
+- `tests/test_image_integration.py` drives a built image over MCP stdio and is
+  skipped unless `SEARXNG_IMAGE` is set. CI runs it after the compose fixture is
+  healthy; it is the end-to-end check for the published container, not just the
+  source tree.
 - The evaluation set is `evals/searxng.xml`; its answers assume the corpus and
   compose instance described in `evals/README.md`.
 
@@ -161,7 +167,9 @@ file in the same commit.
 
 ## Releasing
 
-Every push to `main` runs lint, typecheck, tests, docker build and integration,
-then publishes `ghcr.io/<owner>/<repo>:<version>` and `:latest`, where
-`<version>` is read from `pyproject.toml`. Releasing = bump `version` in
-`pyproject.toml` and push to main. Git tags are not used for releases.
+Every push to `main` runs lint, typecheck, tests, docker build and integration
+in the CI workflow. The release workflow triggers only after CI succeeds, builds
+the image once, smoke-tests it, then publishes `ghcr.io/<owner>/<repo>:<version>`
+and `:latest`, where `<version>` is read from `pyproject.toml`. Releasing = bump
+`version` in `pyproject.toml` and push to main. Git tags are not used for
+releases.

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from searxng_mcp import runtime
-from searxng_mcp.client import Client, request
+from searxng_mcp.client import Client, probe
 from searxng_mcp.helpers._shared import one
 from searxng_mcp.results import (
     CategoriesResult,
@@ -145,10 +145,16 @@ def do_instance_info(client: Client) -> InstanceInfoResult:
 @runtime.searxng_errors
 def do_health(client: Client) -> HealthResult:
     """Check the instance health endpoint."""
-    resp = request(client, "GET", "/healthz")
+    status_code = probe(client, "/healthz")
+    if status_code is None:
+        status = "down"
+    elif status_code == 200:
+        status = "ok"
+    else:
+        status = "degraded"
     return {
-        "status": "ok" if resp.status_code == 200 else "degraded",
-        "status_code": resp.status_code,
+        "status": status,
+        "status_code": status_code,
         "query_id": runtime.current_query_id() or runtime.new_correlation_id(),
     }
 

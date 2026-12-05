@@ -153,6 +153,10 @@ def test_search_input_schema_contains_every_filter() -> None:
     }
 
 
+def test_package_advertises_type_information() -> None:
+    assert (SRC / "py.typed").is_file()
+
+
 def test_server_metadata_is_exposed() -> None:
     assert runtime.mcp.name == "searxng-mcp"
     assert runtime.mcp.title == "SearXNG"

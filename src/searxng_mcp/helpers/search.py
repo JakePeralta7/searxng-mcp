@@ -81,11 +81,20 @@ def do_autocomplete(client: Client, query: str) -> AutocompleteResult:
     payload = get_json(client, "/autocompleter", params={"q": query})
     if isinstance(payload, list):
         raw = payload
-    elif isinstance(payload, dict):
-        raw = payload.get("suggestions") or payload.get("data") or []
+    elif isinstance(payload, dict) and ("suggestions" in payload or "data" in payload):
+        raw = payload.get("suggestions", payload.get("data"))
     else:
-        raw = []
-    suggestions = [item for item in raw if isinstance(item, str)] if isinstance(raw, list) else []
+        raise runtime.SearxngMcpError(
+            "BAD_RESPONSE",
+            "SearXNG returned an unexpected autocomplete response: expected a JSON "
+            "array or an object with suggestions/data",
+        )
+    if not isinstance(raw, list):
+        raise runtime.SearxngMcpError(
+            "BAD_RESPONSE",
+            "SearXNG returned an unexpected autocomplete response: suggestions is not a list",
+        )
+    suggestions = [item for item in raw if isinstance(item, str)]
     return {
         "query": query,
         "suggestions": suggestions,

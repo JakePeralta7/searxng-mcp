@@ -78,9 +78,11 @@ _SENSITIVE_KEY = re.compile(
     re.IGNORECASE,
 )
 _SENSITIVE_VALUE = re.compile(
-    r"(?i)\b(password|passwd|pwd|token|secret|credential|api_key|access_token)"
-    r"\s*[:=]\s*([^\s,;&]+)"
+    r"(?i)\b(password|passwd|pwd|token|secret|credential|api_key|access_token|q|query|"
+    r"search_term|term)\s*[:=]\s*([^\s,;&]+)"
 )
+_QUERY_PARAM = re.compile(r"(?i)([?&](?:q|query)=)([^&#\s]+)")
+_JSON_QUERY = re.compile(r"""(?i)(["'](?:q|query)["']\s*:\s*)(["'])(.*?)\2""")
 _URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://[^/\s:@]+):([^@\s/]+)@")
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _QUOTED = re.compile(r"'([^'\\]|\\.)*'|\"([^\"\\]|\\.)*\"")
@@ -196,10 +198,12 @@ def _safe_args(
 
 
 def safe_message(exc: BaseException) -> str:
-    """Redact credentials and long literals from a driver message."""
+    """Redact credentials, search queries and long literals from a message."""
     text = str(exc).strip() or exc.__class__.__name__
     text = _URL_USERINFO.sub(r"\1:[REDACTED]@", text)
     text = _BEARER.sub("Bearer [REDACTED]", text)
+    text = _QUERY_PARAM.sub(r"\1[REDACTED]", text)
+    text = _JSON_QUERY.sub(r"\1\2[REDACTED]\2", text)
     text = _SENSITIVE_VALUE.sub(r"\1=[REDACTED]", text)
     text = _QUOTED.sub(_redact_quoted, text)
     return text[:300]
@@ -219,12 +223,20 @@ def _http_detail(exc: httpx.HTTPStatusError) -> str:
     return safe_message(RuntimeError(text)) if text else exc.__class__.__name__
 
 
+_JSON_DISABLED_HINTS = ("format", "disabled", "not allowed", "not enabled")
+
+
 def _is_json_disabled(exc: httpx.HTTPStatusError) -> bool:
-    """Detect SearXNG's 403 response when the JSON format is not enabled."""
+    """Detect SearXNG's 403 response when the JSON format is not enabled.
+
+    Requires both a ``json`` mention and a format/permission hint so a generic
+    WAF or login page that merely contains the word "json" is not mistaken for
+    a disabled API.
+    """
     if exc.response.status_code != 403:
         return False
     text = exc.response.text.lower()
-    return "json" in text or "format" in text
+    return "json" in text and any(hint in text for hint in _JSON_DISABLED_HINTS)
 
 
 def searxng_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -234,19 +246,19 @@ def searxng_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         cid = new_correlation_id()
         token = correlation_id.set(cid)
+        safe_args = _safe_args(fn, args, kwargs)
         logger.debug(
-            "tool_call_start",
-            extra={
-                "correlation_id": cid,
-                "tool": fn.__name__,
-                "safe_args": _safe_args(fn, args, kwargs),
-            },
+            "tool_call_start tool=%s args=%s",
+            fn.__name__,
+            safe_args,
+            extra={"correlation_id": cid, "tool": fn.__name__, "safe_args": safe_args},
         )
         try:
             result = fn(*args, **kwargs)
         except (SearxngMcpError, ToolError):
             logger.error(
-                "tool_call_error",
+                "tool_call_error tool=%s",
+                fn.__name__,
                 extra={"correlation_id": cid, "tool": fn.__name__},
             )
             raise
@@ -263,39 +275,44 @@ def searxng_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
                 code = "UPSTREAM_ERROR"
             else:
                 code = _STATUS_CODES.get(status, "HTTP_ERROR")
+            detail = f"HTTP {status}: {message}"
             logger.error(
-                "tool_call_error",
-                extra={
-                    "correlation_id": cid,
-                    "tool": fn.__name__,
-                    "error": f"HTTP {status}: {message}",
-                },
+                "tool_call_error tool=%s error=%s",
+                fn.__name__,
+                detail,
+                extra={"correlation_id": cid, "tool": fn.__name__, "error": detail},
             )
-            raise SearxngMcpError(code, f"HTTP {status}: {message}") from exc
+            raise SearxngMcpError(code, detail) from exc
         except (httpx.TransportError, httpx.HTTPError, OSError) as exc:
             message = safe_message(exc)
             logger.error(
-                "tool_call_error",
+                "tool_call_error tool=%s error=%s",
+                fn.__name__,
+                message,
                 extra={"correlation_id": cid, "tool": fn.__name__, "error": message},
             )
             raise SearxngMcpError("UPSTREAM_ERROR", message) from exc
         except ValueError as exc:
             message = safe_message(exc)
             logger.error(
-                "tool_call_error",
+                "tool_call_error tool=%s error=%s",
+                fn.__name__,
+                message,
                 extra={"correlation_id": cid, "tool": fn.__name__, "error": message},
             )
             raise SearxngMcpError("INVALID_INPUT", message) from exc
         except Exception as exc:  # unexpected bug: keep details server-side only
             message = safe_message(exc)
             logger.exception(
-                "tool_call_crash",
+                "tool_call_crash tool=%s",
+                fn.__name__,
                 extra={"correlation_id": cid, "tool": fn.__name__},
             )
             raise SearxngMcpError("INTERNAL_ERROR", f"{exc.__class__.__name__}: {message}") from exc
         else:
             logger.debug(
-                "tool_call_end",
+                "tool_call_end tool=%s",
+                fn.__name__,
                 extra={"correlation_id": cid, "tool": fn.__name__, "success": True},
             )
             return result

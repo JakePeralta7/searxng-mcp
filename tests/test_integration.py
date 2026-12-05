@@ -28,6 +28,7 @@ from searxng_mcp.helpers.discovery import (
     do_list_engines,
 )
 from searxng_mcp.helpers.search import do_autocomplete, do_search
+from searxng_mcp.runtime import SearxngMcpError
 
 pytestmark = [
     pytest.mark.integration,
@@ -87,7 +88,12 @@ def test_search_returns_results(client):
 
 
 def test_autocomplete_returns_a_list(client):
-    result = do_autocomplete(client, "sea")
+    try:
+        result = do_autocomplete(client, "sea")
+    except SearxngMcpError as exc:
+        if exc.code in {"NOT_FOUND", "FORBIDDEN"}:
+            pytest.skip(f"instance does not expose autocomplete: {exc.code}")
+        raise
     assert isinstance(result["suggestions"], list)
 
 

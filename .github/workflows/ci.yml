@@ -85,6 +85,12 @@ jobs:
         run: docker compose up -d --wait
       - name: Integration tests
         run: uv run pytest -q -m integration
+      - name: Build image for integration
+        run: docker build -t searxng-mcp:ci .
+      - name: Image integration tests
+        env:
+          SEARXNG_IMAGE: searxng-mcp:ci
+        run: uv run pytest -q -m image_integration
       - name: Compose logs
         if: always()
         run: docker compose logs

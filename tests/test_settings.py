@@ -1,9 +1,11 @@
 import dataclasses
+from types import SimpleNamespace
 
 import pytest
 
-from searxng_mcp import __version__
+from searxng_mcp import __version__, runtime, server
 from searxng_mcp.server import Settings, env_bool, load_settings
+from tests.fakes import make_settings
 
 
 def base_env(**overrides):
@@ -26,6 +28,7 @@ class TestLoadSettings:
             language=None,
             safesearch=None,
             max_results=20,
+            log_level="INFO",
         )
 
     def test_full_custom(self):
@@ -38,6 +41,7 @@ class TestLoadSettings:
                 SEARXNG_LANGUAGE="en-US",
                 SEARXNG_SAFESEARCH="2",
                 SEARXNG_MAX_RESULTS="50",
+                SEARXNG_LOG_LEVEL="debug",
             )
         )
         assert s.api_token == "secret"
@@ -47,6 +51,7 @@ class TestLoadSettings:
         assert s.language == "en-US"
         assert s.safesearch == 2
         assert s.max_results == 50
+        assert s.log_level == "DEBUG"
 
     def test_url_trailing_slash_stripped(self):
         s = load_settings(base_env(SEARXNG_URL="https://search.example/"))
@@ -78,6 +83,29 @@ class TestLoadSettings:
         with pytest.raises(RuntimeError, match="absolute http"):
             load_settings(base_env(SEARXNG_URL=value))
 
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "https://user:pass@search.example",
+            "https://user@search.example",
+        ],
+    )
+    def test_url_credentials_are_rejected(self, value):
+        with pytest.raises(RuntimeError, match="must not contain credentials"):
+            load_settings(base_env(SEARXNG_URL=value))
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "https://search.example?token=secret",
+            "https://search.example/searxng?x=1",
+            "https://search.example/searxng#fragment",
+        ],
+    )
+    def test_url_query_and_fragment_are_rejected(self, value):
+        with pytest.raises(RuntimeError, match="must not contain a query string or fragment"):
+            load_settings(base_env(SEARXNG_URL=value))
+
     @pytest.mark.parametrize("value", ["true", "TRUE", "1", "Yes", "on"])
     def test_bool_true_variants(self, value):
         assert load_settings(base_env(SEARXNG_TLS_INSECURE=value)).tls_insecure is True
@@ -97,6 +125,19 @@ class TestLoadSettings:
     def test_nonpositive_timeout_raises(self):
         with pytest.raises(RuntimeError, match="SEARXNG_TIMEOUT"):
             load_settings(base_env(SEARXNG_TIMEOUT="0"))
+
+    @pytest.mark.parametrize("value", ["nan", "NaN", "inf", "-inf", "1e309"])
+    def test_nonfinite_timeout_raises(self, value):
+        with pytest.raises(RuntimeError, match="finite positive"):
+            load_settings(base_env(SEARXNG_TIMEOUT=value))
+
+    @pytest.mark.parametrize("value", ["DEBUG", "info", "Warning", "ERROR", "critical"])
+    def test_log_level_is_normalized(self, value):
+        assert load_settings(base_env(SEARXNG_LOG_LEVEL=value)).log_level == value.upper()
+
+    def test_invalid_log_level_raises(self):
+        with pytest.raises(RuntimeError, match="SEARXNG_LOG_LEVEL"):
+            load_settings(base_env(SEARXNG_LOG_LEVEL="verbose"))
 
     @pytest.mark.parametrize("value", ["3", "-1", "abc"])
     def test_invalid_safesearch_raises(self, value):
@@ -134,3 +175,29 @@ def test_settings_frozen():
     s = load_settings(base_env())
     with pytest.raises(dataclasses.FrozenInstanceError):
         s.url = "other"  # type: ignore[misc]
+
+
+def test_main_wires_settings_and_runs_stdio(monkeypatch):
+    settings = make_settings(
+        max_results=7,
+        language="de",
+        safesearch=1,
+        log_level="DEBUG",
+    )
+    calls = {}
+    fake_mcp = SimpleNamespace(run=lambda **kwargs: calls.setdefault("run", kwargs))
+
+    monkeypatch.setattr(server, "load_settings", lambda: settings)
+    monkeypatch.setattr(server, "create_client", lambda _settings: object())
+    monkeypatch.setattr(
+        server, "_configure_logging", lambda level: calls.setdefault("level", level)
+    )
+    monkeypatch.setattr(runtime, "mcp", fake_mcp)
+
+    server.main()
+
+    assert calls["level"] == "DEBUG"
+    assert calls["run"] == {"transport": "stdio"}
+    assert runtime.get_max_results() == 7
+    assert runtime.get_default_language() == "de"
+    assert runtime.get_default_safesearch() == 1

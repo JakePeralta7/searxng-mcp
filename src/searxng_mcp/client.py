@@ -34,6 +34,10 @@ def create_transport(
     return httpx.HTTPTransport(verify=verify, limits=limits or _DEFAULT_LIMITS)
 
 
+def _url(path: str) -> str:
+    return path if path.startswith("/") else f"/{path}"
+
+
 def request(
     client: httpx.Client,
     method: str,
@@ -47,10 +51,22 @@ def request(
     Non-2xx responses raise :class:`httpx.HTTPStatusError`, which the
     ``@runtime.searxng_errors`` decorator converts into a coded ToolError.
     """
-    url = path if path.startswith("/") else f"/{path}"
-    resp = client.request(method, url, params=params)
+    resp = client.request(method, _url(path), params=params)
     resp.raise_for_status()
     return resp
+
+
+def probe(client: httpx.Client, path: str) -> int | None:
+    """Return a response's status code without raising.
+
+    Used by ``health`` so a 5xx or an unreachable instance can be reported as
+    ``degraded``/``down`` instead of becoming a tool error. Transport failures
+    return ``None``.
+    """
+    try:
+        return client.request("GET", _url(path)).status_code
+    except httpx.HTTPError:
+        return None
 
 
 def get_json(
@@ -112,6 +128,7 @@ __all__ = [
     "create_transport",
     "get_json",
     "get_object",
+    "probe",
     "request",
     "validate_page",
 ]

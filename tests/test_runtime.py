@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import logging
+import re
+import subprocess
+import sys
+import textwrap
 
 import httpx
 import pytest
@@ -63,6 +67,14 @@ def test_403_about_json_becomes_json_disabled() -> None:
 
 def test_plain_403_is_forbidden() -> None:
     runtime.set_client(FakeClient([make_response(text="Forbidden", status=403)]))
+    with pytest.raises(ToolError) as caught:
+        call_tool("search", {"query": "x"})
+    assert "FORBIDDEN" in str(caught.value)
+    assert "JSON_DISABLED" not in str(caught.value)
+
+
+def test_403_that_merely_mentions_json_is_forbidden() -> None:
+    runtime.set_client(FakeClient([make_response(text="blocked by WAF: json body", status=403)]))
     with pytest.raises(ToolError) as caught:
         call_tool("search", {"query": "x"})
     assert "FORBIDDEN" in str(caught.value)
@@ -150,6 +162,49 @@ def test_safe_message_redacts_credentials_but_keeps_short_names() -> None:
     assert "hunter2" not in text
     assert "u:p@" not in text
     assert "'src/main.py'" in text
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "bad query q=private+term",
+        "GET /search?q=private+term&format=json",
+        '{"q": "private term"}',
+        "query=private",
+        "search_term=private",
+    ],
+)
+def test_safe_message_redacts_search_queries(message: str) -> None:
+    text = runtime.safe_message(RuntimeError(message))
+    assert "private" not in text
+
+
+def test_logging_renders_correlation_id_and_safe_tool_arguments() -> None:
+    code = textwrap.dedent(
+        """
+        from searxng_mcp import runtime, server
+
+        server._configure_logging("DEBUG")
+
+        @runtime.searxng_errors
+        def sample_tool(query: str) -> str:
+            return "ok"
+
+        sample_tool("private search")
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert re.search(r"\[[0-9a-f]{12}\]", result.stderr)
+    assert "tool_call_start tool=sample_tool" in result.stderr
+    assert "[REDACTED]" in result.stderr
+    assert "private search" not in result.stderr
 
 
 def test_correlation_filter_fills_missing_field() -> None:

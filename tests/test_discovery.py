@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import httpx
+import respx
+
 from searxng_mcp.helpers.discovery import (
     do_health,
     do_instance_info,
@@ -131,3 +134,22 @@ class TestHealth:
             "query_id": result["query_id"],
         }
         assert result["query_id"]
+
+    def test_degraded_on_server_error(self):
+        client = FakeClient([make_response(text="down", status=503)])
+        result = do_health(client)
+
+        assert result["status"] == "degraded"
+        assert result["status_code"] == 503
+
+    @respx.mock
+    def test_down_when_transport_fails(self):
+        respx.get("https://search.example/healthz").mock(
+            side_effect=httpx.ConnectError("connection refused")
+        )
+        client = httpx.Client(base_url="https://search.example")
+
+        result = do_health(client)
+
+        assert result["status"] == "down"
+        assert result["status_code"] is None

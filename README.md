@@ -13,7 +13,8 @@ environment variables only. Built on the official
 > every tool is annotated read-only. Searches leave your instance and reach the
 > upstream engines configured there; use a trusted instance and review its
 > privacy policy. Raw search queries are never written to the server log — only
-> correlation IDs, tool names and safe arguments.
+> correlation IDs, tool names and safe arguments. Set `SEARXNG_LOG_LEVEL=DEBUG`
+> to include successful tool calls in the log.
 
 ## Requirements
 
@@ -40,14 +41,17 @@ and enabled engines.
 | `SEARXNG_USER_AGENT`    | no       | `searxng-mcp/<version>` | HTTP `User-Agent` header                                           |
 | `SEARXNG_TIMEOUT`       | no       | `30`                    | HTTP request timeout, seconds                                      |
 | `SEARXNG_TLS_INSECURE`  | no       | `false`                 | `true` disables TLS certificate verification (self-signed)         |
+| `SEARXNG_LOG_LEVEL`     | no       | `INFO`                  | stderr log level: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
 | `SEARXNG_LANGUAGE`      | no       | —                       | Default language when `search` omits `language`                    |
 | `SEARXNG_SAFESEARCH`    | no       | —                       | Default safe-search level (0/1/2) when `search` omits it           |
 | `SEARXNG_MAX_RESULTS`   | no       | `20`                    | Hard cap, 1–100, on results returned by `search`                   |
 
 `SEARXNG_URL` may include a subpath (for example
-`https://example.com/searxng`). Missing or invalid required values abort
-startup with a clear error. Booleans accept `true/false/1/0/yes/no/on/off`
-(case-insensitive). `.env.example` is the canonical list.
+`https://example.com/searxng`), but must not contain credentials, a query string
+or a fragment. Missing or invalid required values abort startup with a clear
+error. Booleans accept `true/false/1/0/yes/no/on/off` (case-insensitive), and
+`SEARXNG_TIMEOUT` must be a finite positive number. `.env.example` is the
+canonical list.
 
 ## Result shapes
 
@@ -109,8 +113,15 @@ Discovery tools return compact summaries:
 
 Failures are MCP tool errors with a code prefix: `INVALID_INPUT`, `AUTH_FAILED`,
 `FORBIDDEN`, `JSON_DISABLED`, `NOT_FOUND`, `RATE_LIMITED`, `UPSTREAM_ERROR`,
-`BAD_RESPONSE`, `HTTP_ERROR`, `CONFIG_ERROR` or `INTERNAL_ERROR`. Credentials are
-redacted before any message reaches the model.
+`BAD_RESPONSE`, `HTTP_ERROR`, `CONFIG_ERROR` or `INTERNAL_ERROR`. Credentials and
+search-query values are redacted before any message reaches the model. Arguments
+that fail the MCP input schema are rejected by the SDK before the tool runs, so
+those errors use the SDK's generic “Error executing tool” message rather than a
+code prefix.
+
+`health` reports `ok` for HTTP 200, `degraded` for any other HTTP status (with
+`status_code` set), and `down` when the instance cannot be reached
+(`status_code` is `null`). It never raises for an unhealthy instance.
 
 ## Tools
 
@@ -211,6 +222,20 @@ the instance uses a self-signed certificate chain, also set
 `SEARXNG_TLS_INSECURE=true` for the trusted instance. Public instances may
 rate-limit or block automated traffic; prefer a self-hosted instance.
 
+To exercise the built container over MCP stdio instead of the source tree, keep
+the compose instance running and set `SEARXNG_IMAGE`:
+
+```powershell
+docker build -t searxng-mcp:test .
+$env:SEARXNG_IMAGE = "searxng-mcp:test"
+$env:SEARXNG_IMAGE_NETWORK = "bridge"
+$env:SEARXNG_URL = "http://host.docker.internal:8088"
+uv run pytest -q -m image_integration
+```
+
+On Linux CI, Docker's `host` network is used instead, so `SEARXNG_URL` stays
+`http://localhost:8088`.
+
 ## Evaluations
 
 `evals/searxng.xml` contains ten read-only questions over the deterministic
@@ -221,7 +246,8 @@ server. See `evals/README.md` for setup.
 ## Releasing
 
 Every push to `main` runs lint, typecheck, tests, a Docker build and the compose
-integration suite, then publishes
+integration suite. The release workflow only runs after that CI workflow
+succeeds; it builds the image once, smoke-tests the built image, then publishes
 `ghcr.io/<owner>/<repo>:<version>` + `:latest`, where `<version>` is read from
 `version` in `pyproject.toml`. To release, bump the version and merge to main.
 Git tags are not used.

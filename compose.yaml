@@ -1,6 +1,6 @@
 services:
   searxng:
-    image: docker.io/searxng/searxng:latest
+    image: docker.io/searxng/searxng:2026.12.4-e734a72f5@sha256:a20a461d9fc6b6ac3715291d8aa2b180ba0ce479a0663cbe068a5ee95e77f7b9
     environment:
       SEARXNG_BASE_URL: http://localhost:8088/
       SEARXNG_SECRET: searxng-mcp-dev-secret
@@ -10,7 +10,7 @@ services:
       - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
     depends_on:
       fixture-api:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/healthz"]
       interval: 2s
@@ -18,7 +18,7 @@ services:
       retries: 60
 
   fixture-api:
-    image: python:3.14-slim
+    image: python:3.14.10-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
     working_dir: /app
     command: ["python", "/app/evals/fixture_api.py"]
     volumes:

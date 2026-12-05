@@ -1,7 +1,11 @@
 name: Release
 
+# Publish only after the full CI workflow (lint, typecheck, tests, Docker build
+# and live integration) succeeds for a push to main.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
 
 concurrency:
@@ -16,20 +20,16 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  test:
-    name: Test
+  publish:
+    name: Build, smoke-test and publish
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - name: Run tests
-        run: uv run pytest -q
-
-  docker:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Compute image name and version
         id: meta
@@ -45,12 +45,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v7
+      # Build once locally, smoke-test that exact image, then push the tested
+      # tags. The Dockerfile also imports the package during the build.
+      - name: Build image
+        uses: docker/build-push-action@v7
         with:
           context: .
-          push: true
+          load: true
           tags: |
             ${{ env.REGISTRY }}/${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
             ${{ env.REGISTRY }}/${{ steps.meta.outputs.image }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Smoke-test the built image
+        run: >-
+          docker run --rm
+          "${{ env.REGISTRY }}/${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}"
+          python -c "import searxng_mcp.server"
+
+      - name: Push tested image
+        run: |
+          docker push "${{ env.REGISTRY }}/${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}"
+          docker push "${{ env.REGISTRY }}/${{ steps.meta.outputs.image }}:latest"

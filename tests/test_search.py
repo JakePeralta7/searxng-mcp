@@ -154,8 +154,23 @@ class TestDoAutocomplete:
 
         assert result["suggestions"] == ["rust"]
 
-    def test_unexpected_shape_becomes_empty(self):
+    def test_unexpected_shape_is_bad_response(self):
         client = FakeClient([make_response("nope")])
-        result = do_autocomplete(client, "ru")
+        with pytest.raises(runtime.SearxngMcpError) as caught:
+            do_autocomplete(client, "ru")
 
-        assert result["suggestions"] == []
+        assert caught.value.code == "BAD_RESPONSE"
+
+    def test_object_without_suggestions_is_bad_response(self):
+        client = FakeClient([make_response({"error": "proxy failure"})])
+        with pytest.raises(runtime.SearxngMcpError) as caught:
+            do_autocomplete(client, "ru")
+
+        assert caught.value.code == "BAD_RESPONSE"
+
+    def test_non_list_suggestions_is_bad_response(self):
+        client = FakeClient([make_response({"suggestions": "rust"})])
+        with pytest.raises(runtime.SearxngMcpError) as caught:
+            do_autocomplete(client, "ru")
+
+        assert caught.value.code == "BAD_RESPONSE"

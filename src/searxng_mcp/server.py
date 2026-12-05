@@ -8,6 +8,7 @@ as the package is imported.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import sys
 from collections.abc import Mapping
@@ -24,6 +25,7 @@ _FALSE = {"0", "false", "no", "off"}
 _DEFAULT_TIMEOUT = 30.0
 _DEFAULT_MAX_RESULTS = runtime.DEFAULT_MAX_RESULTS
 _MAX_RESULTS_CEILING = 100
+_LOG_LEVELS = {"CRITICAL", "DEBUG", "ERROR", "INFO", "WARNING"}
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,7 @@ class Settings:
     language: str | None = None
     safesearch: int | None = None
     max_results: int = _DEFAULT_MAX_RESULTS
+    log_level: str = "INFO"
 
 
 def env_bool(name: str, env: Mapping[str, str], default: bool) -> bool:
@@ -72,17 +75,25 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     url = env.get("SEARXNG_URL", "").strip()
     if not url:
         raise RuntimeError("SEARXNG_URL is required")
-    parsed = urlsplit(url)
-    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
-        raise RuntimeError(f"SEARXNG_URL must be an absolute http(s) URL: {url!r}")
+    try:
+        parsed = urlsplit(url)
+        hostname = parsed.hostname
+    except ValueError:
+        raise RuntimeError("SEARXNG_URL must be an absolute http(s) URL with a host") from None
+    if parsed.scheme.lower() not in {"http", "https"} or not hostname:
+        raise RuntimeError("SEARXNG_URL must be an absolute http(s) URL with a host")
+    if parsed.username is not None or parsed.password is not None:
+        raise RuntimeError("SEARXNG_URL must not contain credentials")
+    if parsed.query or parsed.fragment:
+        raise RuntimeError("SEARXNG_URL must not contain a query string or fragment")
 
     timeout_raw = env.get("SEARXNG_TIMEOUT", "").strip()
     try:
         timeout = float(timeout_raw) if timeout_raw else _DEFAULT_TIMEOUT
     except ValueError:
         raise RuntimeError(f"Invalid SEARXNG_TIMEOUT: {timeout_raw!r}") from None
-    if timeout <= 0:
-        raise RuntimeError(f"SEARXNG_TIMEOUT must be positive: {timeout!r}")
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise RuntimeError(f"SEARXNG_TIMEOUT must be a finite positive number: {timeout_raw!r}")
 
     max_results_raw = env.get("SEARXNG_MAX_RESULTS", "").strip()
     max_results = (
@@ -105,6 +116,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
 
     language = env.get("SEARXNG_LANGUAGE", "").strip() or None
 
+    log_level = env.get("SEARXNG_LOG_LEVEL", "").strip().upper() or "INFO"
+    if log_level not in _LOG_LEVELS:
+        raise RuntimeError(
+            f"SEARXNG_LOG_LEVEL must be one of {', '.join(sorted(_LOG_LEVELS))}: {log_level!r}"
+        )
+
     return Settings(
         url=url.rstrip("/"),
         api_token=env.get("SEARXNG_API_TOKEN", "").strip(),
@@ -114,6 +131,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         language=language,
         safesearch=safesearch,
         max_results=max_results,
+        log_level=log_level,
     )
 
 
@@ -136,13 +154,17 @@ def create_client(settings: Settings) -> Client:
     )
 
 
-def _configure_logging() -> None:
+def _configure_logging(level: str = "INFO") -> None:
     handler = logging.StreamHandler(sys.stderr)
     handler.addFilter(runtime._CorrelationFilter())
+    # ``force`` replaces the handler the MCP SDK installs while importing
+    # ``runtime``; without it ``basicConfig`` would be a no-op and the
+    # correlation ID format would never reach stderr.
     logging.basicConfig(
-        level=logging.INFO,
+        level=level,
         format="%(asctime)s %(levelname)s %(name)s [%(correlation_id)s] %(message)s",
         handlers=[handler],
+        force=True,
     )
 
 
@@ -152,18 +174,15 @@ def main() -> None:
     runtime.set_max_results(settings.max_results)
     runtime.set_default_language(settings.language)
     runtime.set_default_safesearch(settings.safesearch)
-    _configure_logging()
+    _configure_logging(settings.log_level)
 
     runtime.set_client(create_client(settings))
 
     logger.info(
-        "server_start",
-        extra={
-            "correlation_id": "init",
-            "version": __version__,
-            "max_results": settings.max_results,
-            "instance": settings.url,
-        },
+        "server_start version=%s instance=%s max_results=%s",
+        __version__,
+        settings.url,
+        settings.max_results,
     )
     runtime.mcp.run(transport="stdio")
 

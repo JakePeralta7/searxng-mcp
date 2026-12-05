@@ -33,6 +33,7 @@ packages = ["src/searxng_mcp"]
 testpaths = ["tests"]
 markers = [
     "integration: tests that need a live SearXNG (set SEARXNG_INTEGRATION=1)",
+    "image_integration: end-to-end tests that run a built image (set SEARXNG_IMAGE)",
 ]
 
 [tool.ruff]
