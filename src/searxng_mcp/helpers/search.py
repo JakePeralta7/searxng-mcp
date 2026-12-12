@@ -79,6 +79,7 @@ def do_search(
 def do_autocomplete(client: Client, query: str) -> AutocompleteResult:
     """Fetch autocomplete suggestions for a partial query."""
     payload = get_json(client, "/autocompleter", params={"q": query})
+    raw: Any
     if isinstance(payload, list):
         raw = payload
     elif isinstance(payload, dict) and ("suggestions" in payload or "data" in payload):

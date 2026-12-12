@@ -182,7 +182,7 @@ def _safe_args(
 ) -> dict[str, Any]:
     """Build a log-safe argument summary; queries and secrets are hidden."""
     try:
-        bound = inspect.signature(fn).bind_partial(*args, **kwargs).arguments
+        bound: dict[Any, Any] = inspect.signature(fn).bind_partial(*args, **kwargs).arguments
     except TypeError:
         bound = dict(enumerate(args)) | kwargs
 
@@ -255,7 +255,7 @@ def searxng_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
         )
         try:
             result = fn(*args, **kwargs)
-        except (SearxngMcpError, ToolError):
+        except SearxngMcpError, ToolError:
             logger.error(
                 "tool_call_error tool=%s",
                 fn.__name__,

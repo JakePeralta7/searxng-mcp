@@ -5,7 +5,7 @@ Guidance for AI agents working on the searxng-mcp codebase.
 ## Commands and verification tiers
 
 - Install: `uv sync --group dev` (Python >= 3.14; creates `.venv`).
-- `check` (edit loop): `uv run ruff check . && uv run ruff format --check . && uv run pyright`.
+- `check` (edit loop): `uv run ruff check . && uv run ruff format --check . && uv run mypy src`.
 - `check:commit`: the above plus `uv run pytest -q`.
 - Narrow loop: `uv run pytest tests/test_contracts.py -q` after changing a tool
   signature, env var, or module boundary.
@@ -14,8 +14,9 @@ Guidance for AI agents working on the searxng-mcp codebase.
 - Build image: `docker build -t searxng-mcp:dev .`.
 - Live checks: start `compose.yaml` (SearXNG + deterministic `fixture` engine),
   set `SEARXNG_INTEGRATION=1`, then `uv run pytest -q -m integration`.
-- Committed `pyrightconfig.json` points at `.venv`; install deps before trusting
-  editor "import could not be resolved" diagnostics.
+- Mypy config lives in `pyproject.toml` (`[tool.mypy]`); install deps
+  (`uv sync --group dev`) before trusting editor "import could not be
+  resolved" diagnostics against `.venv`.
 - The dev shell is Windows PowerShell; prefer temp `.py` files over inline
   `python -c "..."` to avoid quoting problems.
 

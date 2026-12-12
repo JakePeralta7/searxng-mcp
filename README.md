@@ -185,7 +185,7 @@ httpx actually consults when a custom transport is supplied.
 uv sync --group dev   # install deps into .venv
 uv run ruff check .
 uv run ruff format --check .
-uv run pyright
+uv run mypy src
 uv run pytest -q      # unit tests (httpx mocked, no network)
 docker build -t searxng-mcp:dev .
 ```

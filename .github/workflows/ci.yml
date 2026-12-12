@@ -38,8 +38,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - name: Install dependencies
         run: uv sync --group dev
-      - name: Run pyright
-        run: uv run pyright
+      - name: Run mypy
+        run: uv run mypy src
 
   test:
     name: Test (Python ${{ matrix.python-version }})
