@@ -4,7 +4,7 @@ Guidance for AI agents working on the searxng-mcp codebase.
 
 ## Commands and verification tiers
 
-- Install: `uv sync --group dev` (Python >= 3.12; creates `.venv`).
+- Install: `uv sync --group dev` (Python >= 3.14; creates `.venv`).
 - `check` (edit loop): `uv run ruff check . && uv run ruff format --check . && uv run pyright`.
 - `check:commit`: the above plus `uv run pytest -q`.
 - Narrow loop: `uv run pytest tests/test_contracts.py -q` after changing a tool
