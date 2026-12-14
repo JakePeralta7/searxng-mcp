@@ -13,3 +13,4 @@ build/
 Dockerfile
 AGENTS.md
 LICENSE
+.env
