@@ -2,6 +2,10 @@
 
 Guidance for AI agents working on the searxng-mcp codebase.
 
+## Purpose
+
+An MCP server (stdio) for the SearXNG search API: web, image, news and video search, autocomplete and instance discovery against any SearXNG instance. See `README.md`.
+
 ## Commands and verification tiers
 
 - Install: `uv sync --group dev` (Python >= 3.14; creates `.venv`).
