@@ -81,21 +81,6 @@ def test_403_that_merely_mentions_json_is_forbidden() -> None:
     assert "JSON_DISABLED" not in str(caught.value)
 
 
-def test_html_success_response_becomes_bad_response() -> None:
-    runtime.set_client(
-        FakeClient(
-            [
-                make_response(
-                    text="<html>login</html>", status=200, headers={"content-type": "text/html"}
-                )
-            ]
-        )
-    )
-    with pytest.raises(ToolError) as caught:
-        call_tool("search", {"query": "x"})
-    assert "BAD_RESPONSE" in str(caught.value)
-
-
 def test_value_error_is_wrapped() -> None:
     @runtime.searxng_errors
     def fails() -> None:

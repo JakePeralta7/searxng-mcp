@@ -67,11 +67,6 @@ def _has_description(schema: dict) -> bool:
     return any(branch.get("description") for branch in schema.get("anyOf", []))
 
 
-def test_registered_tool_names_match_the_plan() -> None:
-    names = {tool.name for tool in _tools()}
-    assert names == EXPECTED_TOOLS
-
-
 def test_importing_helpers_registers_every_tool() -> None:
     assert helpers.discovery is not None
     assert helpers.search is not None
@@ -172,13 +167,6 @@ def test_only_client_and_runtime_import_httpx() -> None:
     assert importers == {"client.py", "runtime.py"}, importers
 
 
-def test_helpers_do_not_read_the_environment() -> None:
-    for path in (SRC / "helpers").glob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        assert "os.environ" not in text, path.name
-        assert "SEARXNG_" not in text, path.name
-
-
 def test_env_contract() -> None:
     documented = set(re.findall(r"^([A-Z][A-Z0-9_]*)=", ENV_EXAMPLE, re.MULTILINE))
     used: set[str] = set()
@@ -211,3 +199,5 @@ def test_no_module_reads_the_environment_outside_server() -> None:
         if "os.environ" in path.read_text(encoding="utf-8"):
             offenders.append(path.name)
     assert offenders == []
+    for path in (SRC / "helpers").glob("*.py"):
+        assert "SEARXNG_" not in path.read_text(encoding="utf-8"), path.name

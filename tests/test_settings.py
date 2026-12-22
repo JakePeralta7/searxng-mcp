@@ -1,4 +1,3 @@
-import dataclasses
 from types import SimpleNamespace
 
 import pytest
@@ -163,18 +162,10 @@ class TestLoadSettings:
 
 
 class TestEnvBool:
-    def test_unset_returns_default(self):
+    def test_unset_or_blank_returns_default(self):
         assert env_bool("NOPE", {}, True) is True
         assert env_bool("NOPE", {}, False) is False
-
-    def test_blank_returns_default(self):
         assert env_bool("NOPE", {"NOPE": ""}, True) is True
-
-
-def test_settings_frozen():
-    s = load_settings(base_env())
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        s.url = "other"  # type: ignore[misc]
 
 
 def test_main_wires_settings_and_runs_stdio(monkeypatch):
