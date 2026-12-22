@@ -63,21 +63,20 @@ class TestDoSearch:
 
         assert client.calls[0].params == {"q": "rust", "format": "json", "pageno": 1}
 
-    def test_applies_runtime_defaults(self):
+    def test_runtime_defaults_apply_unless_overridden(self):
         runtime.set_default_language("fr")
         runtime.set_default_safesearch(1)
-        client = FakeClient([make_response(payload())])
-        do_search(client, "rust")
 
-        assert client.calls[0].params["language"] == "fr"
-        assert client.calls[0].params["safesearch"] == 1
+        defaulted = FakeClient([make_response(payload())])
+        do_search(defaulted, "rust")
 
-    def test_tool_language_overrides_runtime_default(self):
-        runtime.set_default_language("fr")
-        client = FakeClient([make_response(payload())])
-        do_search(client, "rust", language="en")
+        assert defaulted.calls[0].params["language"] == "fr"
+        assert defaulted.calls[0].params["safesearch"] == 1
 
-        assert client.calls[0].params["language"] == "en"
+        overridden = FakeClient([make_response(payload())])
+        do_search(overridden, "rust", language="en")
+
+        assert overridden.calls[0].params["language"] == "en"
 
     def test_empty_category_and_engine_values_are_dropped(self):
         client = FakeClient([make_response(payload())])
@@ -86,25 +85,17 @@ class TestDoSearch:
         assert "categories" not in client.calls[0].params
         assert "engines" not in client.calls[0].params
 
-    def test_results_are_trimmed_to_the_cap(self):
+    @pytest.mark.parametrize("max_results", [None, 100], ids=["default", "explicit-clamped"])
+    def test_results_are_trimmed_to_the_cap(self, max_results):
         runtime.set_max_results(3)
         rows = [{"title": str(index)} for index in range(5)]
         client = FakeClient([make_response(payload(results=rows, number_of_results=5))])
 
-        result = do_search(client, "rust")
+        result = do_search(client, "rust", max_results=max_results)
 
         assert result["returned_count"] == 3
         assert [row["title"] for row in result["results"]] == ["0", "1", "2"]
         assert result["number_of_results"] == 5
-
-    def test_explicit_max_results_is_clamped(self):
-        runtime.set_max_results(3)
-        rows = [{"title": str(index)} for index in range(5)]
-        client = FakeClient([make_response(payload(results=rows))])
-
-        result = do_search(client, "rust", max_results=100)
-
-        assert result["returned_count"] == 3
 
     def test_missing_and_malformed_fields_are_normalized(self):
         client = FakeClient(
@@ -140,29 +131,28 @@ class TestDoSearch:
 
 
 class TestDoAutocomplete:
-    def test_accepts_a_json_array(self):
-        client = FakeClient([make_response(["rust", "rustlang"])])
+    @pytest.mark.parametrize(
+        ("response", "expected"),
+        [
+            pytest.param(["rust", "rustlang"], ["rust", "rustlang"], id="json-array"),
+            pytest.param({"suggestions": ["rust", 1]}, ["rust"], id="suggestions-object"),
+        ],
+    )
+    def test_accepts_supported_shapes(self, response, expected):
+        client = FakeClient([make_response(response)])
         result = do_autocomplete(client, "ru")
 
-        assert result["suggestions"] == ["rust", "rustlang"]
+        assert result["suggestions"] == expected
         assert client.calls[0].path == "/autocompleter"
         assert client.calls[0].params == {"q": "ru"}
 
-    def test_accepts_a_suggestions_object(self):
-        client = FakeClient([make_response({"suggestions": ["rust", 1]})])
-        result = do_autocomplete(client, "ru")
-
-        assert result["suggestions"] == ["rust"]
-
-    def test_unexpected_shape_is_bad_response(self):
-        client = FakeClient([make_response("nope")])
-        with pytest.raises(runtime.SearxngMcpError) as caught:
-            do_autocomplete(client, "ru")
-
-        assert caught.value.code == "BAD_RESPONSE"
-
-    def test_object_without_suggestions_is_bad_response(self):
-        client = FakeClient([make_response({"error": "proxy failure"})])
+    @pytest.mark.parametrize(
+        "response",
+        ["nope", {"error": "proxy failure"}],
+        ids=["string", "object-without-suggestions"],
+    )
+    def test_unexpected_shape_is_bad_response(self, response):
+        client = FakeClient([make_response(response)])
         with pytest.raises(runtime.SearxngMcpError) as caught:
             do_autocomplete(client, "ru")
 

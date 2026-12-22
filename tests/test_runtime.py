@@ -25,60 +25,60 @@ def test_error_carries_code_and_is_a_tool_error() -> None:
     assert str(error) == "NOT_FOUND: missing"
 
 
-def test_http_status_maps_to_a_code_and_keeps_the_message() -> None:
-    runtime.set_client(FakeClient([make_response({"error": "no such page"}, status=404)]))
-    with pytest.raises(ToolError) as caught:
-        call_tool("search", {"query": "x"})
-    assert "NOT_FOUND" in str(caught.value)
-    assert "no such page" in str(caught.value)
-
-
-def test_http_auth_failure_maps_to_auth_failed() -> None:
-    runtime.set_client(FakeClient([make_response({"error": "bad token"}, status=401)]))
-    with pytest.raises(ToolError) as caught:
-        call_tool("search", {"query": "x"})
-    assert "AUTH_FAILED" in str(caught.value)
-
-
-def test_http_rate_limit_maps_to_rate_limited() -> None:
-    runtime.set_client(FakeClient([make_response(text="slow down", status=429)]))
-    with pytest.raises(ToolError) as caught:
-        call_tool("search", {"query": "x"})
-    assert "RATE_LIMITED" in str(caught.value)
-
-
-def test_http_5xx_maps_to_upstream_error() -> None:
-    runtime.set_client(FakeClient([make_response(text="boom", status=502)]))
-    with pytest.raises(ToolError) as caught:
-        call_tool("search", {"query": "x"})
-    assert "UPSTREAM_ERROR" in str(caught.value)
-
-
-def test_403_about_json_becomes_json_disabled() -> None:
-    runtime.set_client(
-        FakeClient([make_response(text="Forbidden: format json is not enabled", status=403)])
-    )
+@pytest.mark.parametrize(
+    ("response_kwargs", "expected_code", "expected_detail"),
+    [
+        pytest.param(
+            {"payload": {"error": "no such page"}, "status": 404},
+            "NOT_FOUND",
+            "no such page",
+            id="not-found",
+        ),
+        pytest.param(
+            {"payload": {"error": "bad token"}, "status": 401},
+            "AUTH_FAILED",
+            None,
+            id="auth-failed",
+        ),
+        pytest.param({"text": "slow down", "status": 429}, "RATE_LIMITED", None, id="rate-limited"),
+        pytest.param({"text": "boom", "status": 502}, "UPSTREAM_ERROR", None, id="upstream-error"),
+    ],
+)
+def test_http_status_maps_to_a_code(
+    response_kwargs: dict, expected_code: str, expected_detail: str | None
+) -> None:
+    runtime.set_client(FakeClient([make_response(**response_kwargs)]))
     with pytest.raises(ToolError) as caught:
         call_tool("search", {"query": "x"})
     message = str(caught.value)
-    assert "JSON_DISABLED" in message
-    assert "search.formats" in message
+    assert expected_code in message
+    if expected_detail is not None:
+        assert expected_detail in message
 
 
-def test_plain_403_is_forbidden() -> None:
-    runtime.set_client(FakeClient([make_response(text="Forbidden", status=403)]))
+@pytest.mark.parametrize(
+    ("body", "expected_code", "expected_hint"),
+    [
+        pytest.param(
+            "Forbidden: format json is not enabled",
+            "JSON_DISABLED",
+            "search.formats",
+            id="json-disabled",
+        ),
+        pytest.param("Forbidden", "FORBIDDEN", None, id="plain"),
+        pytest.param("blocked by WAF: json body", "FORBIDDEN", None, id="waf-mentions-json"),
+    ],
+)
+def test_403_body_detection(body: str, expected_code: str, expected_hint: str | None) -> None:
+    runtime.set_client(FakeClient([make_response(text=body, status=403)]))
     with pytest.raises(ToolError) as caught:
         call_tool("search", {"query": "x"})
-    assert "FORBIDDEN" in str(caught.value)
-    assert "JSON_DISABLED" not in str(caught.value)
-
-
-def test_403_that_merely_mentions_json_is_forbidden() -> None:
-    runtime.set_client(FakeClient([make_response(text="blocked by WAF: json body", status=403)]))
-    with pytest.raises(ToolError) as caught:
-        call_tool("search", {"query": "x"})
-    assert "FORBIDDEN" in str(caught.value)
-    assert "JSON_DISABLED" not in str(caught.value)
+    message = str(caught.value)
+    assert expected_code in message
+    if expected_hint is not None:
+        assert expected_hint in message
+    else:
+        assert "JSON_DISABLED" not in message
 
 
 def test_value_error_is_wrapped() -> None:

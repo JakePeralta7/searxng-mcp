@@ -20,7 +20,19 @@ from tests.fakes import make_settings
 
 
 class TestCreateClient:
-    def test_tls_insecure_is_forwarded_to_the_transport(self, monkeypatch):
+    @pytest.mark.parametrize(
+        ("settings", "expected_verify", "expected_authorization"),
+        [
+            pytest.param(
+                {"tls_insecure": True, "api_token": "secret-token"},
+                False,
+                "Bearer secret-token",
+                id="tls-insecure-with-token",
+            ),
+            pytest.param({}, True, None, id="secure-default-no-token"),
+        ],
+    )
+    def test_transport_wiring(self, monkeypatch, settings, expected_verify, expected_authorization):
         transport_calls: dict[str, object] = {}
         client_calls: dict[str, object] = {}
 
@@ -35,35 +47,18 @@ class TestCreateClient:
         monkeypatch.setattr(server, "create_transport", fake_transport)
         monkeypatch.setattr(server, "Client", FakeClient)
 
-        server.create_client(make_settings(tls_insecure=True, api_token="secret-token"))
+        server.create_client(make_settings(**settings))
 
-        assert transport_calls["verify"] is False
-        assert client_calls["verify"] is False
+        assert transport_calls["verify"] is expected_verify
+        assert client_calls["verify"] is expected_verify
         assert client_calls["base_url"] == "https://searxng.invalid"
         assert client_calls["follow_redirects"] is True
         headers = client_calls["headers"]
-        assert headers["Authorization"] == "Bearer secret-token"
         assert headers["Accept"] == "application/json"
-
-    def test_secure_default_and_no_auth_header(self, monkeypatch):
-        transport_calls: dict[str, object] = {}
-        client_calls: dict[str, object] = {}
-
-        def fake_transport(*, verify=True, limits=None):
-            transport_calls["verify"] = verify
-            return object()
-
-        class FakeClient:
-            def __init__(self, **kwargs):
-                client_calls.update(kwargs)
-
-        monkeypatch.setattr(server, "create_transport", fake_transport)
-        monkeypatch.setattr(server, "Client", FakeClient)
-
-        server.create_client(make_settings())
-
-        assert transport_calls["verify"] is True
-        assert "Authorization" not in client_calls["headers"]
+        if expected_authorization is None:
+            assert "Authorization" not in headers
+        else:
+            assert headers["Authorization"] == expected_authorization
 
 
 class TestRequest:
