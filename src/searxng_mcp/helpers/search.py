@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from searxng_mcp import runtime
-from searxng_mcp.client import Client, clamp_max_results, get_json, validate_page
-from searxng_mcp.helpers._shared import one
+from searxng_mcp.client import Client, clamp_max_results, get_json, get_object, validate_page
 from searxng_mcp.results import AutocompleteResult, SearchResult, search_result
 from searxng_mcp.schema import (
     Categories,
@@ -65,7 +64,7 @@ def do_search(
         params["safesearch"] = resolved_safesearch
 
     limit = clamp_max_results(max_results)
-    payload = one(client, "/search", params=params)
+    payload = get_object(client, "/search", params=params)
     return search_result(
         payload,
         query=query,

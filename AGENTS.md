@@ -44,8 +44,7 @@ An MCP server (stdio) for the SearXNG search API: web, image, news and video sea
   `CategoriesResult`, `EnginesResult`, `InstanceInfoResult`, `HealthResult`
   TypedDicts. Returning these gives the SDK a real `outputSchema`.
 - `src/searxng_mcp/helpers/` — `search.py` (search/autocomplete),
-  `discovery.py` (categories/engines/config/health) and `_shared.py`
-  (`one`, `many`).
+  `discovery.py` (categories/engines/config/health).
 - There are **no write tools**. `helpers/__init__.py` imports the domain modules,
   which registers every tool at import time. Do not add a write registration
   path, `confirm` parameter, or destructive annotation.
@@ -144,7 +143,7 @@ An MCP server (stdio) for the SearXNG search API: web, image, news and video sea
 ## Add a new tool (recipe)
 
 1. Add a `do_<tool>(client: Client, ...)` helper in the right domain module; use
-   `_shared.one`/`_shared.many` for JSON.
+   `client.get_object` (or `client.get_json` for non-object payloads) for JSON.
 2. Validate identifiers through the `schema.py` aliases, page bounds through
    `client.validate_page`, and result counts through
    `client.clamp_max_results`.

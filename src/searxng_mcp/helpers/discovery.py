@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from searxng_mcp import runtime
-from searxng_mcp.client import Client, probe
-from searxng_mcp.helpers._shared import one
+from searxng_mcp.client import Client, get_object, probe
 from searxng_mcp.results import (
     CategoriesResult,
     EnginesResult,
@@ -90,7 +89,7 @@ def _as_int(value: Any) -> int | None:
 @runtime.searxng_errors
 def do_list_categories(client: Client) -> CategoriesResult:
     """Return the categories exposed by the instance."""
-    config = one(client, "/config")
+    config = get_object(client, "/config")
     categories = _category_names(config, _engine_rows(config))
     return {
         "categories": categories,
@@ -106,7 +105,7 @@ def do_list_engines(
     enabled_only: bool = True,
 ) -> EnginesResult:
     """Return engine summaries, optionally filtered by category and enabled state."""
-    config = one(client, "/config")
+    config = get_object(client, "/config")
     engines = [_engine_summary(row) for row in _engine_rows(config)]
     if category:
         engines = [engine for engine in engines if category in engine["categories"]]
@@ -123,7 +122,7 @@ def do_list_engines(
 @runtime.searxng_errors
 def do_instance_info(client: Client) -> InstanceInfoResult:
     """Return a compact summary of the instance configuration."""
-    config = one(client, "/config")
+    config = get_object(client, "/config")
     engines = _engine_rows(config)
     categories = _category_names(config, engines)
 

@@ -8,6 +8,4 @@ from __future__ import annotations
 
 from searxng_mcp.helpers import discovery, search
 
-_MODULES = (discovery, search)
-
 __all__ = ["discovery", "search"]
