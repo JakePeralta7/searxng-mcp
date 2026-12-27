@@ -1,5 +1,7 @@
 # AGENTS.md
 
+## Purpose
+
 Guidance for AI agents working on the searxng-mcp codebase. An MCP server
 (stdio) for the SearXNG search API: web, image, news and video search,
 autocomplete and instance discovery against any SearXNG instance. See
@@ -23,7 +25,7 @@ and the add-a-tool recipe live in `docs/architecture.md`.
 - Dev shell is Windows PowerShell; prefer temp `.py` files over inline
   `python -c "..."` to avoid quoting problems.
 
-## Layout and invariants
+## Layout
 
 - `runtime.py` — single `MCPServer`, injected HTTP client, `ContextVar`
   correlation ID, `READ_ONLY`, result cap/defaults, `SearxngMcpError`,
@@ -66,7 +68,7 @@ and the add-a-tool recipe live in `docs/architecture.md`.
   `search.formats`; never let a login page look like an empty result. Full
   decorator/API details live in `docs/architecture.md`.
 
-## Config / env contract
+## Config / env conventions
 
 - `.env.example` is canonical. `load_settings(env)` accepts a mapping so tests
   do not monkeypatch `os.environ`.
